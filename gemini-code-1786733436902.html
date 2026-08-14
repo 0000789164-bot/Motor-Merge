@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mechanic Merge - Monte o Motor!</title>
+    <!-- Carrega a Engine de Física (necessita internet para o primeiro carregamento) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #2c3e50;
+            color: #ecf0f1;
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        #ui-container {
+            width: 500px;
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 20px;
+            box-sizing: border-box;
+            background-color: #1a252f;
+            border-bottom: 3px solid #e74c3c;
+            z-index: 10;
+        }
+
+        .status-text {
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        #timer { color: #e74c3c; }
+        #score { color: #f1c40f; }
+
+        #game-wrapper {
+            position: relative;
+            width: 500px;
+            height: 700px;
+            background-color: #34495e;
+            box-shadow: 0px 0px 20px rgba(0,0,0,0.5);
+            border-left: 2px solid #7f8c8d;
+            border-right: 2px solid #7f8c8d;
+            border-bottom: 2px solid #7f8c8d;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        #tela-fim {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            z-index: 20;
+        }
+
+        #tela-fim h1 { font-size: 36px; margin-bottom: 10px; }
+        #mensagem-fim { font-size: 18px; margin-bottom: 30px; padding: 0 20px; }
+        
+        button {
+            padding: 15px 30px;
+            font-size: 20px;
+            background-color: #e74c3c;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        button:hover { background-color: #c0392b; }
+    </style>
+</head>
+<body>
+
+    <div id="ui-container">
+        <div class="status-text" id="score">Pts: 0</div>
+        <div class="status-text" id="timer">Tempo: 120s</div>
+    </div>
+
+    <div id="game-wrapper">
+        <div id="tela-fim">
+            <h1 id="titulo-fim">Fim de Jogo!</h1>
+            <p id="mensagem-fim"></p>
+            <button onclick="reiniciarJogo()">Tentar Novamente</button>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================================
+        // ÁREA DE CUSTOMIZAÇÃO - COMO TROCAR AS IMAGENS
+        // ============================================================================
+        // Para usar imagens PNG reais:
+        // 1. Mude USAR_IMAGENS para true.
+        // 2. Coloque as imagens na mesma pasta deste arquivo.
+        // 3. Modifique o campo "arquivo" de cada peça abaixo para o nome da sua imagem.
+        const CONFIG = {
+            USAR_IMAGENS: false, // <-- Troque para 'true' para ativar imagens
+            TEMPO_INICIAL: 120,  // Segundos
+            LARGURA: 500,
+            ALTURA: 700
+        };
+
+        // Ordem das peças (da menor para a maior - Cabeçote, Cárter, Bloco, etc.)
+        const PECAS = [
+            { nivel: 0, nome: 'Parafuso', raio: 15, cor: '#bdc3c7', emoji: '🔩', arquivo: 'parafuso.png' },
+            { nivel: 1, nome: 'Porca', raio: 22, cor: '#95a5a6', emoji: '🖲️', arquivo: 'porca.png' },
+            { nivel: 2, nome: 'Vela', raio: 32, cor: '#ecf0f1', emoji: '🔌', arquivo: 'vela.png' },
+            { nivel: 3, nome: 'Válvula', raio: 42, cor: '#7f8c8d', emoji: '🚰', arquivo: 'valvula.png' },
+            { nivel: 4, nome: 'Pistão', raio: 55, cor: '#d35400', emoji: '🛢️', arquivo: 'pistao.png' },
+            { nivel: 5, nome: 'Biela', raio: 70, cor: '#e67e22', emoji: '🔗', arquivo: 'biela.png' },
+            { nivel: 6, nome: 'Virabrequim', raio: 85, cor: '#f39c12', emoji: '⚙️', arquivo: 'virabrequim.png' },
+            { nivel: 7, nome: 'Cabeçote', raio: 105, cor: '#16a085', emoji: '🏛️', arquivo: 'cabecote.png' },
+            { nivel: 8, nome: 'Cárter', raio: 130, cor: '#2980b9', emoji: '🛏️', arquivo: 'carter.png' },
+            { nivel: 9, nome: 'Bloco do Motor', raio: 160, cor: '#2c3e50', emoji: '🏢', arquivo: 'bloco.png' } // Peça Final!
+        ];
+
+        // Pré-carregar imagens se ativado
+        if (CONFIG.USAR_IMAGENS) {
+            PECAS.forEach(p => {
+                let img = new Image();
+                img.src = p.arquivo;
+                p.imagemObj = img;
+            });
+        }
+        // ============================================================================
+
+        // Inicialização da Engine de Física
+        const Engine = Matter.Engine,
+              Render = Matter.Render,
+              Runner = Matter.Runner,
+              Bodies = Matter.Bodies,
+              Composite = Matter.Composite,
+              Events = Matter.Events;
+
+        let engine, render, runner;
+        let jogoAtivo = false;
+        let tempoRestante = CONFIG.TEMPO_INICIAL;
+        let pontuacao = 0;
+        let timerInterval;
+        
+        let pecaAtual = null; // A peça que está presa no mouse esperando cair
+        let mouseX = CONFIG.LARGURA / 2;
+
+        function iniciarEngine() {
+            engine = Engine.create();
+            engine.world.gravity.y = 1.2; // Gravidade padrão Suika
+
+            render = Render.create({
+                element: document.getElementById('game-wrapper'),
+                engine: engine,
+                options: {
+                    width: CONFIG.LARGURA,
+                    height: CONFIG.ALTURA,
+                    wireframes: false, // Desliga linhas guias para podermos desenhar as imagens por cima
+                    background: 'transparent'
+                }
+            });
+
+            // Cria as paredes (Chão, Esquerda, Direita)
+            const opcoesParede = { isStatic: true, render: { fillStyle: '#2c3e50' } };
+            Composite.add(engine.world, [
+                Bodies.rectangle(CONFIG.LARGURA/2, CONFIG.ALTURA + 25, CONFIG.LARGURA, 50, opcoesParede), // Chão
+                Bodies.rectangle(-25, CONFIG.ALTURA/2, 50, CONFIG.ALTURA, opcoesParede), // Parede Esq
+                Bodies.rectangle(CONFIG.LARGURA + 25, CONFIG.ALTURA/2, 50, CONFIG.ALTURA, opcoesParede)  // Parede Dir
+            ]);
+
+            Render.run(render);
+            runner = Runner.create();
+            Runner.run(runner, engine);
+
+            // Lida com as Colisões (O "Merge")
+            Events.on(engine, 'collisionStart', (event) => {
+                event.pairs.forEach(pair => {
+                    const { bodyA, bodyB } = pair;
+
+                    // Se as duas peças tiverem o mesmo nível, elas se unem
+                    if (bodyA.label === 'peca' && bodyB.label === 'peca') {
+                        if (bodyA.nivel === bodyB.nivel && !bodyA.isMerging && !bodyB.isMerging) {
+                            
+                            bodyA.isMerging = true;
+                            bodyB.isMerging = true;
+                            
+                            const novoNivel = bodyA.nivel + 1;
+                            
+                            // Remove as peças velhas
+                            setTimeout(() => {
+                                Composite.remove(engine.world, [bodyA, bodyB]);
+                                
+                                if (novoNivel < PECAS.length) {
+                                    // Cria a peça maior no meio das duas antigas
+                                    const novoX = (bodyA.position.x + bodyB.position.x) / 2;
+                                    const novoY = (bodyA.position.y + bodyB.position.y) / 2;
+                                    criarPeca(novoX, novoY, novoNivel, false);
+                                    
+                                    pontuacao += (novoNivel * 10);
+                                    atualizarUI();
+
+                                    // Checa condição de vitória
+                                    if (novoNivel === PECAS.length - 1) {
+                                        finalizarJogo("VITÓRIA! Você montou o Bloco do Motor a tempo!", true);
+                                    }
+                                }
+                            }, 10);
+                        }
+                    }
+                });
+            });
+
+            // Loop de Desenho Customizado (Emojis, Imagens e Linha de Mira)
+            Events.on(render, 'afterRender', () => {
+                const ctx = render.context;
+                
+                // Desenha a linha de mira
+                if (pecaAtual && pecaAtual.isStatic && jogoAtivo) {
+                    ctx.beginPath();
+                    ctx.setLineDash([10, 10]); // Linha tracejada
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+                    ctx.lineWidth = 2;
+                    ctx.moveTo(pecaAtual.position.x, pecaAtual.position.y + PECAS[pecaAtual.nivel].raio);
+                    ctx.lineTo(pecaAtual.position.x, CONFIG.ALTURA);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+
+                // Desenha Imagens ou Emojis por cima dos corpos físicos
+                const corpos = Composite.allBodies(engine.world);
+                corpos.forEach(corpo => {
+                    if (corpo.label === 'peca') {
+                        const info = PECAS[corpo.nivel];
+                        ctx.translate(corpo.position.x, corpo.position.y);
+                        ctx.rotate(corpo.angle);
+                        
+                        if (CONFIG.USAR_IMAGENS && info.imagemObj && info.imagemObj.complete) {
+                            ctx.drawImage(info.imagemObj, -info.raio, -info.raio, info.raio * 2, info.raio * 2);
+                        } else {
+                            // Renderização do Emoji
+                            ctx.font = `${info.raio * 1.3}px Arial`;
+                            ctx.textAlign = 'center';
+                            ctx.textBaseline = 'middle';
+                            ctx.fillText(info.emoji, 0, 0);
+                        }
+                        
+                        ctx.rotate(-corpo.angle);
+                        ctx.translate(-corpo.position.x, -corpo.position.y);
+                    }
+                });
+            });
+        }
+
+        // Função para instanciar uma peça nova
+        function criarPeca(x, y, nivel, isControlavel) {
+            const info = PECAS[nivel];
+            const peca = Bodies.circle(x, y, info.raio, {
+                label: 'peca',
+                nivel: nivel,
+                isStatic: isControlavel, // Se for controlável, fica parada até clicar
+                restitution: 0.5, // Pouco pulo
+                friction: 0.5,
+                density: 0.05,
+                render: { fillStyle: CONFIG.USAR_IMAGENS ? 'transparent' : info.cor }
+            });
+            Composite.add(engine.world, peca);
+            return peca;
+        }
+
+        // Prepara a peça no topo do canvas
+        function gerarProximaPeca() {
+            if (!jogoAtivo) return;
+            // Sorteia entre os 3 primeiros níveis para gerar (Parafuso, Porca, Vela)
+            const nivelSorteado = Math.floor(Math.random() * 3);
+            
+            // Garante que a peça nasça dentro dos limites horizontais com base no tamanho dela
+            const raio = PECAS[nivelSorteado].raio;
+            let startX = Math.max(raio, Math.min(CONFIG.LARGURA - raio, mouseX));
+
+            pecaAtual = criarPeca(startX, 50, nivelSorteado, true);
+        }
+
+        // Controles de Mouse / Toque
+        const divJogo = document.getElementById('game-wrapper');
+        
+        divJogo.addEventListener('mousemove', (e) => {
+            if (!jogoAtivo || !pecaAtual || !pecaAtual.isStatic) return;
+            const rect = divJogo.getBoundingClientRect();
+            mouseX = e.clientX - rect.left;
+            
+            // Limita nas bordas
+            const raio = PECAS[pecaAtual.nivel].raio;
+            mouseX = Math.max(raio, Math.min(CONFIG.LARGURA - raio, mouseX));
+            
+            Matter.Body.setPosition(pecaAtual, { x: mouseX, y: 50 });
+        });
+
+        divJogo.addEventListener('click', () => {
+            if (jogoAtivo && pecaAtual && pecaAtual.isStatic) {
+                // Solta a peça
+                Matter.Body.setStatic(pecaAtual, false);
+                pecaAtual = null;
+                // Gera a próxima após 1 segundo
+                setTimeout(gerarProximaPeca, 1000);
+            }
+        });
+
+        // Loop de Timer
+        function iniciarTimer() {
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if (!jogoAtivo) return;
+                tempoRestante--;
+                atualizarUI();
+                
+                if (tempoRestante <= 0) {
+                    finalizarJogo("Tempo esgotado! Seu motor ficou incompleto.", false);
+                }
+            }, 1000);
+        }
+
+        function atualizarUI() {
+            document.getElementById('timer').innerText = `Tempo: ${tempoRestante}s`;
+            document.getElementById('score').innerText = `Pts: ${pontuacao}`;
+        }
+
+        function finalizarJogo(mensagem, vitoria) {
+            jogoAtivo = false;
+            clearInterval(timerInterval);
+            document.getElementById('tela-fim').style.display = 'flex';
+            document.getElementById('titulo-fim').innerText = vitoria ? 'Parabéns!' : 'Game Over';
+            document.getElementById('titulo-fim').style.color = vitoria ? '#2ecc71' : '#e74c3c';
+            document.getElementById('mensagem-fim').innerText = mensagem;
+        }
+
+        function reiniciarJogo() {
+            document.getElementById('tela-fim').style.display = 'none';
+            // Limpa o mundo
+            Composite.clear(engine.world, false);
+            Engine.clear(engine);
+            
+            // Recria as paredes
+            const opcoesParede = { isStatic: true, render: { fillStyle: '#2c3e50' } };
+            Composite.add(engine.world, [
+                Bodies.rectangle(CONFIG.LARGURA/2, CONFIG.ALTURA + 25, CONFIG.LARGURA, 50, opcoesParede),
+                Bodies.rectangle(-25, CONFIG.ALTURA/2, 50, CONFIG.ALTURA, opcoesParede),
+                Bodies.rectangle(CONFIG.LARGURA + 25, CONFIG.ALTURA/2, 50, CONFIG.ALTURA, opcoesParede)
+            ]);
+
+            pontuacao = 0;
+            tempoRestante = CONFIG.TEMPO_INICIAL;
+            jogoAtivo = true;
+            atualizarUI();
+            iniciarTimer();
+            gerarProximaPeca();
+        }
+
+        // Inicializa o game quando a página abre
+        window.onload = () => {
+            iniciarEngine();
+            jogoAtivo = true;
+            atualizarUI();
+            iniciarTimer();
+            gerarProximaPeca();
+        };
+
+    </script>
+</body>
+</html>
