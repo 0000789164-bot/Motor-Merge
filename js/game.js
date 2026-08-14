@@ -78,7 +78,9 @@
   }
 
   function createEngine() {
-    engine = Engine.create({ enableSleeping: true });
+    // Sleeping is disabled on purpose in v0.1. A piece that touches another
+    // piece near the mouth must always continue responding to gravity.
+    engine = Engine.create({ enableSleeping: false });
     engine.gravity.y = CONFIG.gravity;
 
     render = Render.create({
@@ -100,6 +102,7 @@
       Bodies.rectangle(CONFIG.width + 25, CONFIG.height / 2, 50, CONFIG.height, wall)
     ]);
 
+    Events.on(engine, 'beforeUpdate', preventTopStuck);
     Events.on(engine, 'collisionStart', handleCollisions);
     Events.on(render, 'afterRender', drawPieces);
     Render.run(render);
@@ -125,7 +128,7 @@
       friction: 0.55,
       frictionStatic: 0.9,
       density: 0.045,
-      sleepThreshold: 45,
+      sleepThreshold: Infinity,
       isStatic: controllable,
       render: { fillStyle: info.color, strokeStyle: '#101416', lineWidth: 2 }
     });
@@ -170,12 +173,36 @@
 
   function dropPiece() {
     if (state !== 'playing' || !activePiece) return;
+
+    // Explicitly wake and push the released body downward. This prevents the
+    // exact bug seen at the top of the jar where a released piece could remain
+    // visually parked in the spawn area.
     Body.setStatic(activePiece, false);
     activePiece.controllable = false;
     activePiece.isDropZonePiece = true;
+    activePiece.isSleeping = false;
+    Body.setVelocity(activePiece, { x: 0, y: 2.5 });
+    Body.setAngularVelocity(activePiece, 0);
+
     activePiece = null;
     updateUI();
     spawnTimeout = window.setTimeout(spawnPiece, CONFIG.spawnDelay);
+  }
+
+  function preventTopStuck() {
+    if (state !== 'playing') return;
+    for (const body of Composite.allBodies(engine.world)) {
+      if (body.label !== 'piece' || body.isStatic) continue;
+      // Safety net: pieces that somehow lose their downward velocity inside
+      // the upper spawn area get a gentle downward nudge.
+      if (body.position.y < CONFIG.dropZoneY + 34 && body.velocity.y < 0.35) {
+        Body.setVelocity(body, {
+          x: body.velocity.x * 0.85,
+          y: Math.max(body.velocity.y, 1.2)
+        });
+        body.isSleeping = false;
+      }
+    }
   }
 
   function handleCollisions(event) {
@@ -234,7 +261,6 @@
       ctx.restore();
     }
 
-    // Zona de queda visual: apenas orientação, não é um corpo físico.
     if (state === 'playing') {
       const left = (CONFIG.width - CONFIG.dropZoneWidth) / 2;
       ctx.save();
@@ -301,12 +327,10 @@
   function togglePause() {
     if (state === 'playing') {
       state = 'paused';
-      Engine.setSleeping(engine, true);
       ui.pauseOverlay.classList.remove('hidden');
       ui.pauseButton.textContent = '▶';
     } else if (state === 'paused') {
       state = 'playing';
-      Engine.setSleeping(engine, false);
       ui.pauseOverlay.classList.add('hidden');
       ui.pauseButton.textContent = 'Ⅱ';
     }
