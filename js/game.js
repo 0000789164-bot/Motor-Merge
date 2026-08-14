@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const { Engine, Render, Runner, Bodies, Body, Composite, Events } = Matter;
-  const CONFIG = { width: 500, height: 700, timeLimit: 120, gravity: 1.15, spawnDelay: 650, dangerY: 112, spawnY: 62, releaseY: 128, maxSpawnLevel: 2, dropZoneWidth: 300, storageKey: 'motor-merge-best-v01' };
+  const CONFIG = { width: 500, height: 700, timeLimit: 180, gravity: 1.15, spawnDelay: 650, dangerY: 112, spawnY: 62, releaseY: 128, maxSpawnLevel: 2, dropZoneWidth: 300, storageKey: 'motor-merge-best-v01' };
   const PIECES = [
     { name: 'Parafuso', radius: 15, color: '#b7c0c5', emoji: '🔩', points: 10 }, { name: 'Porca', radius: 22, color: '#929ca2', emoji: '⚙️', points: 20 },
     { name: 'Vela', radius: 30, color: '#e4e7e8', emoji: '🔌', points: 35 }, { name: 'Válvula', radius: 40, color: '#727d83', emoji: '🔧', points: 55 },
@@ -66,7 +66,7 @@
   function drawPieces() {
     const ctx = render.context;
     for (const body of Composite.allBodies(engine.world)) {
-      if (body.label !== 'piece') continue; const info = PIECES[body.level]; ctx.save(); ctx.translate(body.position.x, body.position.y); ctx.rotate(body.angle); ctx.beginPath(); ctx.arc(0, 0, info.radius - 1, 0, Math.PI * 2); ctx.fillStyle = info.color; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 3; ctx.stroke(); ctx.font = `${Math.max(16, info.radius * .75)}px "Segoe UI Emoji", "Apple Color Emoji", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(info.emoji, 0, 0); ctx.font = `800 ${Math.max(8, info.radius * .25)}px system-ui, sans-serif`; ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillText(String(body.level + 1), 0, info.radius * .63); ctx.restore();
+      if (body.label !== 'piece') continue; const info = PIECES[body.level]; ctx.save(); ctx.translate(body.position.x, body.position.y); ctx.rotate(body.angle); ctx.beginPath(); ctx.arc(0, 0, info.radius - 1, 0, Math.PI * 2); ctx.fillStyle = info.color; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 3; ctx.stroke(); ctx.font = `${Math.max(16, info.radius * .75)}px "Segoe UI Emoji", "Apple Color Emoji", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(info.emoji, 0, 0); ctx.font = `800 ${Math.max(8, info.radius * .25)}px system-ui, sans-serif`; ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillText(String(body.level + 1), 0, info.radius * 0.63); ctx.restore();
     }
     if (state === 'playing') { const left = (CONFIG.width - CONFIG.dropZoneWidth) / 2; ctx.save(); ctx.fillStyle = 'rgba(226,168,59,.035)'; ctx.strokeStyle = 'rgba(226,168,59,.22)'; ctx.lineWidth = 1; ctx.fillRect(left, 20, CONFIG.dropZoneWidth, 72); ctx.strokeRect(left, 20, CONFIG.dropZoneWidth, 72); ctx.setLineDash([5, 6]); ctx.beginPath(); ctx.moveTo(left, CONFIG.dangerY); ctx.lineTo(left + CONFIG.dropZoneWidth, CONFIG.dangerY); ctx.stroke(); ctx.restore(); }
     if (activePiece && state === 'playing') { const radius = PIECES[activePiece.level].radius; ctx.save(); ctx.setLineDash([7, 7]); ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(activePiece.position.x, activePiece.position.y + radius + 4); ctx.lineTo(activePiece.position.x, CONFIG.height); ctx.stroke(); ctx.restore(); }
