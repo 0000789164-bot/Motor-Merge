@@ -10,64 +10,33 @@
 <body>
   <main class="app">
     <header class="topbar">
-      <div>
-        <span class="eyebrow">PROTÓTIPO v0.1</span>
-        <h1>Motor Merge</h1>
-      </div>
-      <div class="top-actions">
-        <button id="pauseButton" class="icon-button" type="button" aria-label="Pausar jogo">Ⅱ</button>
-      </div>
+      <div><span class="eyebrow">PROTÓTIPO v0.1</span><h1>Motor Merge</h1></div>
+      <div class="top-actions"><button id="pauseButton" class="icon-button" type="button" aria-label="Pausar jogo">Ⅱ</button></div>
     </header>
-
     <section class="hud" aria-label="Status do jogo">
       <div class="stat"><span>PONTOS</span><strong id="score">0</strong></div>
       <div class="stat"><span>RECORDE</span><strong id="best">0</strong></div>
       <div class="stat timer-stat"><span>TEMPO</span><strong id="timer">120</strong></div>
     </section>
-
     <section id="gameShell" class="game-shell" aria-label="Área do jogo">
       <div class="game-meta">
         <div class="next-piece">PRÓXIMA <span id="nextPreview">🔩</span></div>
         <div id="pieceName" class="piece-name">Parafuso</div>
       </div>
+      <aside class="evolution-legend" aria-label="Evolução das peças">
+        <div class="legend-title">EVOLUÇÃO</div>
+        <div class="legend-list">
+          <div>🔩 <span>Parafuso</span></div><div>⚙️ <span>Porca</span></div><div>🔌 <span>Vela</span></div><div>🔧 <span>Válvula</span></div><div>🛠️ <span>Pistão</span></div><div>🔗 <span>Biela</span></div><div>⚙️ <span>Virabrequim</span></div><div>🏭 <span>Cabeçote</span></div><div>🧰 <span>Cárter</span></div><div>🧱 <span>Bloco do Motor</span></div>
+        </div>
+      </aside>
       <div id="gameContainer" class="game-container"></div>
       <div class="danger-line" aria-hidden="true"></div>
-
-      <div id="startOverlay" class="overlay">
-        <div class="panel">
-          <span class="eyebrow">MOTOR MERGE</span>
-          <h2>Monte o motor.</h2>
-          <p>Solte peças iguais umas sobre as outras para fundi-las. Chegue ao <strong>Bloco do Motor</strong> antes do tempo acabar.</p>
-          <button id="startButton" class="primary-button" type="button">JOGAR</button>
-          <p class="controls">Mouse/toque: posicionar · clique/toque: soltar · Espaço: soltar · P: pausar</p>
-        </div>
-      </div>
-
-      <div id="pauseOverlay" class="overlay hidden">
-        <div class="panel">
-          <span class="eyebrow">PAUSADO</span>
-          <h2>Motor em espera.</h2>
-          <button id="resumeButton" class="primary-button" type="button">CONTINUAR</button>
-        </div>
-      </div>
-
-      <div id="gameOverOverlay" class="overlay hidden">
-        <div class="panel">
-          <span id="resultEyebrow" class="eyebrow">FIM DE JOGO</span>
-          <h2 id="resultTitle">Motor incompleto.</h2>
-          <p id="resultMessage">O tempo acabou.</p>
-          <div class="result-score"><span>PONTOS</span><strong id="finalScore">0</strong></div>
-          <button id="restartButton" class="primary-button" type="button">JOGAR NOVAMENTE</button>
-        </div>
-      </div>
+      <div id="startOverlay" class="overlay"><div class="panel"><span class="eyebrow">MOTOR MERGE</span><h2>Monte o motor.</h2><p>Solte peças iguais umas sobre as outras para fundi-las. Chegue ao <strong>Bloco do Motor</strong> antes do tempo acabar.</p><button id="startButton" class="primary-button" type="button">JOGAR</button><p class="controls">Mouse/toque: posicionar · clique/toque: soltar · Espaço: soltar · P: pausar</p></div></div>
+      <div id="pauseOverlay" class="overlay hidden"><div class="panel"><span class="eyebrow">PAUSADO</span><h2>Motor em espera.</h2><button id="resumeButton" class="primary-button" type="button">CONTINUAR</button></div></div>
+      <div id="gameOverOverlay" class="overlay hidden"><div class="panel"><span id="resultEyebrow" class="eyebrow">FIM DE JOGO</span><h2 id="resultTitle">Motor incompleto.</h2><p id="resultMessage">O tempo acabou.</p><div class="result-score"><span>PONTOS</span><strong id="finalScore">0</strong></div><button id="restartButton" class="primary-button" type="button">JOGAR NOVAMENTE</button></div></div>
     </section>
-
-    <footer class="footer">
-      <span>🔩 → ⚙️ → 🧱</span>
-      <span>Primeiro protótipo jogável</span>
-    </footer>
+    <footer class="footer"><span>🔩 → ⚙️ → 🧱</span><span>Primeiro protótipo jogável</span></footer>
   </main>
-
   <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
   <script src="js/game.js"></script>
 </body>
